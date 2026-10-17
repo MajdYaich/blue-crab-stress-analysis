@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Analyse ML - Stress Biomarqueurs</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #1e40af;
+            --secondary-color: #3b82f6;
+            --accent-color: #ff6b35;
+            --success-color: #059669;
+            --light-bg: #f8fafc;
+            --border-color: #e2e8f0;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            min-height: 100vh;
+        }
+
+        /* Additional overrides */
+        .table-wrapper {
+            overflow-x: auto;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .table {
+            width: 100%;
+            margin-bottom: 0;
+        }
+
+        .table th {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            color: white;
+            padding: 12px 15px;
+            font-weight: 600;
+            text-align: left;
+            border: none;
+            vertical-align: middle;
+        }
+
+        .table td {
+            padding: 10px 15px;
+            vertical-align: middle;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .table tbody tr {
+            transition: background-color 0.2s ease;
+        }
+
+        .table tbody tr:hover {
+            background-color: var(--light-bg) !important;
+        }
+
+        /* Button styling */
+        .btn:disabled {
+            opacity: 0.6 !important;
+            cursor: not-allowed !important;
+        }
+
+        .vlm-analyze-btn:disabled {
+            background: linear-gradient(135deg, #cbd5e1, #e2e8f0) !important;
+            color: #64748b !important;
+        }
+
+        @media (max-width: 768px) {
+            .table {
+                font-size: 0.85rem;
+            }
+
+            .table th,
+            .table td {
+                padding: 8px 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <h1><i class="fas fa-heartbeat"></i> Dashboard Analyse Stress</h1>
+        <p>Analyse complète des biomarqueurs de stress avec Machine Learning</p>
+    </div>
+
+    <div class="dashboard-container">
+        <!-- VLM PSYCHOLOGICAL STATE ANALYSIS (ALWAYS VISIBLE) -->
+        <div class="vlm-analysis-section">
+            <div class="section-title-modern">
+                <i class="fas fa-brain"></i> Analyse de l'État Psychologique du Crabe
+            </div>
+            <p class="section-subtitle">
+                Analysez votre crabe en temps réel grâce à notre système de vision avancé
+            </p>
+
+            <!-- VLM Model Status -->
+            <div id="vlmModelStatus"></div>
+            
+            <!-- Enhanced Upload & Preview Layout -->
+            <div class="vlm-container">
+                <!-- Left: Upload & Image Preview -->
+                <div class="vlm-upload-section">
+                    <form id="vlmImageForm" enctype="multipart/form-data" class="upload-form">
+                        <div class="file-upload-area">
+                            <svg class="upload-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                            </svg>
+                            <h4>Téléchargez une image</h4>
+                            <p>ou glissez-déposez votre photo</p>
+                            <input type="file" class="file-input" id="vlmImageInput" name="image" accept="image/*" required>
+                            <small>JPG, PNG, BMP, GIF (Max 10MB)</small>
+                        </div>
+                    </form>
+                    
+                    <!-- Image Preview -->
+                    <div id="vlmImagePreview" class="image-preview-container" style="display: none;">
+                        <div class="preview-header">
+                            <span id="previewFileName"></span>
+                            <button type="button" class="btn-clear" onclick="clearImageSelection()">✕</button>
+                        </div>
+                        <img id="previewImage" class="preview-image" alt="Preview">
+                    </div>
+                </div>
+
+                <!-- Right: Results & Analysis -->
+                <div class="vlm-results-section">
+                    <!-- Loading Indicator -->
+                    <div id="vlmLoadingSpinner" class="loading-state" style="display: none;">
+                        <div class="loading-animation">
+                            <div class="loader"></div>
+                        </div>
+                        <p class="loading-text">Analyse en cours...</p>
+                        <small class="loading-detail">Evaluation biomarqueurs (< 5 secondes)</small>
+                    </div>
+
+                    <!-- Analyze Button -->
+                    <div id="analyzeButtonContainer">
+                        <button type="button" class="btn-analyze" id="vlmAnalyzeBtn" onclick="analyzeImageWithVLM()" disabled>
+                            <i class="fas fa-sparkles"></i> Analyser
+                        </button>
+                    </div>
+
+                    <!-- Results Container -->
+                    <div id="vlmResultsContainer" class="results-container" style="display: none;"></div>
+
+                    <!-- Error Container -->
+                    <div id="vlmErrorContainer" class="error-container" style="display: none;">
+                        <div class="alert alert-danger" role="alert">
+                            <i class="fas fa-exclamation-circle"></i>
+                            <span id="vlmErrorMessage"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="upload-section">
+            <h5 style="color: var(--primary-color); margin-bottom: 20px;">
+                <i class="fas fa-upload"></i> Télécharger vos données
+            </h5>
+            <form method="POST" enctype="multipart/form-data" id="uploadForm">
+                <div class="file-input-wrapper">
+                    <label for="fileInput" class="file-input-label">
+                        <i class="fas fa-file-excel" style="font-size: 2rem; color: var(--primary-color); margin-bottom: 10px; display: block;"></i>
+                        <strong>Cliquez pour télécharger</strong> ou glissez-déposez votre fichier
+                        <br><small style="color: #666;">Formats acceptés: .xlsx, .xls, .csv</small>
+                    </label>
+                    <input type="file" id="fileInput" name="file" accept=".xlsx,.xls,.csv" onchange="uploadFile()">
+                </div>
+                <div id="uploadStatus" style="margin-top: 15px;"></div>
+            </form>
+        </div>
+
+        <!-- Tabs Navigation -->
+        <ul class="nav nav-tabs" role="tablist" id="analysisTabs" style="display: none;">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="description-tab" data-bs-toggle="tab" data-bs-target="#description" type="button" role="tab">
+                    <i class="fas fa-book"></i> Description
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="visualization-tab" data-bs-toggle="tab" data-bs-target="#visualization" type="button" role="tab">
+                    <i class="fas fa-chart-line"></i> Visualisation Interactive
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="ml-tab" data-bs-toggle="tab" data-bs-target="#ml-analysis" type="button" role="tab">
+                    <i class="fas fa-robot"></i> Analyse ML & Corrélation
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="anova-tab" data-bs-toggle="tab" data-bs-target="#anova" type="button" role="tab">
+                    <i class="fas fa-chart-bar"></i> ANOVA & Reporting
+                </button>
+            </li>
+        </ul>
+
+        <!-- Tab Content -->
+        <div class="tab-content" id="analysisTabContent" style="display: none;">
+            <!-- TAB 1: DESCRIPTION -->
+            <div class="tab-pane fade show active" id="description" role="tabpanel">
+                <div id="descriptionContent">
+                    <div class="loading-spinner">
+                        <div class="spinner-border" role="status"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: VISUALISATION INTERACTIVE -->
+            <div class="tab-pane fade" id="visualization" role="tabpanel">
+                <div class="biomarker-selector">
+                    <label for="biomarkerSelect">Sélectionnez un biomarqueur:</label>
+                    <select id="biomarkerSelect" class="form-control" onchange="loadVisualization()">
+                        <option value="">-- Choisir un biomarqueur --</option>
+                        {% for biomarker in biomarkers_list %}
+                        <option value="{{ biomarker }}">{{ biomarker }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div id="visualizationContent"></div>
+            </div>
+
+            <!-- TAB 3: ML ANALYSIS & CONFUSION MATRIX -->
+            <div class="tab-pane fade" id="ml-analysis" role="tabpanel">
+                <div id="mlContent">
+                    <div class="loading-spinner">
+                        <div class="spinner-border" role="status"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: ANOVA & REPORTING -->
+            <div class="tab-pane fade" id="anova" role="tabpanel">
+                <div id="anovaContent">
+                    <div class="loading-spinner">
+                        <div class="spinner-border" role="status"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% if error_message %}
+        <div class="alert alert-danger">
+            <strong><i class="fas fa-exclamation-circle"></i> Erreur:</strong> {{ error_message }}
+        </div>
+        {% elif predictions is none %}
+        <div class="alert alert-info" id="initialMessage">
+            <i class="fas fa-info-circle"></i> Veuillez télécharger un fichier pour commencer l'analyse.
+        </div>
+        {% endif %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let statusCheckInterval = null;
+
+        function uploadFile() {
+            const form = document.getElementById('uploadForm');
+            const formData = new FormData(form);
+            const uploadStatus = document.getElementById('uploadStatus');
+            const fileInput = document.getElementById('fileInput');
+            
+            if (!fileInput.files || fileInput.files.length === 0) {
+                uploadStatus.innerHTML = '<div class="alert alert-warning"><i class="fas fa-exclamation-triangle"></i> Veuillez sélectionner un fichier</div>';
+                return;
+            }
+            
+            uploadStatus.innerHTML = '<div class="alert alert-info"><i class="fas fa-spinner fa-spin"></i> Envoi du fichier...</div>';
+            console.log('Starting file upload...');
+            
+            fetch('/', {
+                method: 'POST',
+                body: formData
+            }).then(response => {
+                console.log('File uploaded, server response:', response.status);
+                if (response.ok) {
+                    // Start polling for processing status
+                    uploadStatus.innerHTML = '<div class="alert alert-info"><i class="fas fa-spinner fa-spin"></i> Téléchargement et traitement en cours... Cela peut prendre quelques secondes.</div>';
+                    console.log('Starting status polling...');
+                    pollProcessingStatus(uploadStatus);
+                } else {
+                    console.error('Upload failed:', response.status);
+                    uploadStatus.innerHTML = '<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Erreur lors du téléchargement</div>';
+                }
+            }).catch(error => {
+                console.error('Upload error:', error);
+                uploadStatus.innerHTML = '<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Erreur lors du téléchargement: ' + error.message + '</div>';
+            });
+        }
+
+        function pollProcessingStatus(uploadStatus) {
+            let pollCount = 0;
+            const maxPolls = 120; // 2 minutes max
+
+            if (statusCheckInterval) clearInterval(statusCheckInterval);
+
+            statusCheckInterval = setInterval(() => {
+                pollCount++;
+                fetch('/api/status')
+                    .then(r => r.json())
+                    .then(data => {
+                        console.log('Status:', data.status, '-', data.message);
+                        
+                        if (data.status === 'processing') {
+                            uploadStatus.innerHTML = `<div class="alert alert-info"><i class="fas fa-spinner fa-spin"></i> ${data.message}</div>`;
+                        } else if (data.status === 'completed') {
+                            clearInterval(statusCheckInterval);
+                            uploadStatus.innerHTML = '<div class="alert alert-success"><i class="fas fa-check-circle"></i> Traitement terminé! Affichage des résultats...</div>';
+                            console.log('Processing completed, loading analysis...');
+                            // Show analysis tabs and load data without reloading page
+                            showAnalysisTabs();
+                            setTimeout(() => {
+                                loadDescription();
+                                loadVisualization();
+                                loadMLAnalysis();
+                                loadAnovaResults();
+                                // Clear success message after 2 seconds
+                                setTimeout(() => {
+                                    uploadStatus.innerHTML = '';
+                                }, 2000);
+                            }, 500);
+                        } else if (data.status === 'error') {
+                            clearInterval(statusCheckInterval);
+                            uploadStatus.innerHTML = `<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Erreur: ${data.message}</div>`;
+                        }
+
+                        if (pollCount >= maxPolls) {
+                            clearInterval(statusCheckInterval);
+                            uploadStatus.innerHTML = '<div class="alert alert-danger"><i class="fas fa-clock"></i> Délai d\'attente dépassé. Veuillez réessayer.</div>';
+                        }
+                    })
+                    .catch(e => {
+                        console.error('Status check error:', e);
+                        if (pollCount >= maxPolls) {
+                            clearInterval(statusCheckInterval);
+                            uploadStatus.innerHTML = '<div class="alert alert-danger"><i class="fas fa-exclamation-circle"></i> Erreur lors de la vérification du statut</div>';
+                        }
+                    });
+            }, 1000); // Check every 1 second
+        }
+
+        // Function to show analysis tabs
+        function showAnalysisTabs() {
+            document.getElementById('analysisTabs').style.display = 'block';
+            document.getElementById('analysisTabContent').style.display = 'block';
+            const initialMsg = document.getElementById('initialMessage');
+            if (initialMsg) {
+                initialMsg.style.display = 'none';
+            }
+        }
+
+        // Function to hide analysis tabs
+        function hideAnalysisTabs() {
+            document.getElementById('analysisTabs').style.display = 'none';
+            document.getElementById('analysisTabContent').style.display = 'none';
+            const initialMsg = document.getElementById('initialMessage');
+            if (initialMsg) {
+                initialMsg.style.display = 'block';
+            }
+        }
+
+        // Load Description Tab
+        function loadDescription() {
+            const descContent = document.getElementById('descriptionContent');
+            fetch('/api/description')
+                .then(r => {
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    return r.json();
+                })
+                .then(data => {
+                    console.log('Description data received:', data);
+                    
+                    if (!data.biomarkers_table && !data.data_preview && !data.advanced_stats) {
+                        throw new Error('Aucune donnée reçue');
+                    }
+                    
+                    let html = `
+                        <div class="section-title">1. Tableau Scientifique des Biomarqueurs</div>
+                        <div class="table-wrapper">${data.biomarkers_table || '<p>Pas de données</p>'}</div>
+                        
+                        <div class="section-title">2. Description du Fichier Excel</div>
+                        <div class="table-wrapper">${data.data_preview || '<p>Pas de données</p>'}</div>
+                        
+                        <div class="section-title">3. Statistiques Descriptives Avancées</div>
+                        <div class="table-wrapper">${data.advanced_stats || '<p>Pas de données</p>'}</div>
+                    `;
+                    descContent.innerHTML = html;
+                })
+                .catch(e => {
+                    console.error('Description error:', e);
+                    descContent.innerHTML = `<div class="alert alert-danger">Erreur lors du chargement: ${e.message}</div>`;
+                });
+        }
+
+        // Load Visualization
+        function loadVisualization() {
+            const biomarker = document.getElementById('biomarkerSelect').value;
+            if (!biomarker) return;
+            
+            const vizContent = document.getElementById('visualizationContent');
+            vizContent.innerHTML = '<div class="loading-spinner"><div class="spinner-border" role="status"></div></div>';
+            
+            fetch(`/api/visualization/${biomarker}`)
+                .then(r => r.json())
+                .then(data => {
+                    let html = `
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="chart-container">
+                                    <h6>Distribution du biomarqueur</h6>
+                                    <img src="${data.histogram}" alt="Histogram">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="chart-container">
+                                    <h6>Biomarqueur vs Classe de Stress</h6>
+                                    <img src="${data.stress_curve}" alt="Stress Curve">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <h6>Courbes de Densité par Classe de Stress</h6>
+                            <img src="${data.density_curve}" alt="Density Curves">
+                        </div>
+                    `;
+                    vizContent.innerHTML = html;
+                })
+                .catch(e => {
+                    vizContent.innerHTML = '<div class="alert alert-danger">Erreur lors du chargement</div>';
+                });
+        }
+
+        // Load ML Analysis
+        function loadMLAnalysis() {
+            const mlContent = document.getElementById('mlContent');
+            fetch('/api/ml-analysis')
+                .then(r => r.json())
+                .then(data => {
+                    let html = `
+                        <div class="section-title">Matrice de Confusion</div>
+                        <div class="chart-container">
+                            <img src="${data.confusion_matrix}" alt="Confusion Matrix">
+                        </div>
+                        
+                        <div class="section-title">Importance des Biomarqueurs (Features)</div>
+                        <div class="chart-container">
+                            <img src="${data.feature_importance}" alt="Feature Importance">
+                        </div>
+                    `;
+                    mlContent.innerHTML = html;
+                })
+                .catch(e => {
+                    mlContent.innerHTML = '<div class="alert alert-danger">Erreur lors du chargement</div>';
+                });
+        }
+
+        // Load ANOVA Results
+        function loadAnovaResults() {
+            const anovaContent = document.getElementById('anovaContent');
+            fetch('/api/anova-results')
+                .then(r => r.json())
+                .then(data => {
+                    let html = `
+                        <div class="section-title">Résultats du Test ANOVA par Classe de Stress</div>
+                        <p>Test statistique pour évaluer la significativité des différences entre groupes (p-value < 0.05)</p>
+                        <div class="table-responsive">${data.anova_table}</div>
+                    `;
+                    anovaContent.innerHTML = html;
+                })
+                .catch(e => {
+                    anovaContent.innerHTML = '<div class="alert alert-danger">Erreur lors du chargement</div>';
+                });
+        }
+
+        // Auto-load all analysis sections when data is available (grid layout)
+        // Event listeners removed - sections load automatically via showAnalysisTabs()
+
+        // VLM Model Status Monitoring
+        let vlmModelReady = false;
+        let vlmModelChecking = false;
+
+        function checkVLMModelStatus() {
+            if (vlmModelChecking) return;
+            
+            vlmModelChecking = true;
+            fetch('/api/vlm-model-status')
+                .then(r => r.json())
+                .then(data => {
+                    console.log('[VLM Status]', data.status, '-', data.message);
+                    
+                    const analyzeBtn = document.querySelector('.vlm-analyze-btn');
+                    const statusIndicator = document.getElementById('vlmModelStatus');
+                    
+                    if (data.status === 'ready') {
+                        vlmModelReady = true;
+                        if (statusIndicator) {
+                            statusIndicator.innerHTML = '<div class="alert alert-success" style="margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;"><i class="fas fa-check-circle"></i> <strong>Modèle VLM prêt!</strong> Vous pouvez analyser les images.</div>';
+                        }
+                        if (analyzeBtn) {
+                            analyzeBtn.disabled = false;
+                            analyzeBtn.style.opacity = '1';
+                            analyzeBtn.style.cursor = 'pointer';
+                        }
+                    } else if (data.status === 'loading') {
+                        vlmModelReady = false;
+                        if (statusIndicator) {
+                            statusIndicator.innerHTML = '<div class="alert alert-info" style="margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;"><i class="fas fa-spinner fa-spin"></i> <strong>Chargement du modèle VLM...</strong> ' + data.message + '</div>';
+                        }
+                        if (analyzeBtn) {
+                            analyzeBtn.disabled = true;
+                            analyzeBtn.style.opacity = '0.6';
+                            analyzeBtn.style.cursor = 'not-allowed';
+                        }
+                        // Check again in 5 seconds
+                        setTimeout(() => {
+                            vlmModelChecking = false;
+                            checkVLMModelStatus();
+                        }, 5000);
+                    } else if (data.status === 'error') {
+                        if (statusIndicator) {
+                            statusIndicator.innerHTML = '<div class="alert alert-danger" style="margin-bottom: 1rem; display: flex; align-items: center; gap: 10px;"><i class="fas fa-exclamation-circle"></i> <strong>Erreur du modèle:</strong> ' + data.message + '</div>';
+                        }
+                        if (analyzeBtn) {
+                            analyzeBtn.disabled = true;
+                            analyzeBtn.style.opacity = '0.6';
+                        }
+                    }
+                    vlmModelChecking = false;
+                })
+                .catch(e => {
+                    console.error('[VLM Status Error]', e);
+                    vlmModelChecking = false;
+                });
+        }
+
+        // Check model status on page load
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => {
+                checkVLMModelStatus();
+                // Check every 10 seconds while not ready
+                setInterval(() => {
+                    if (!vlmModelReady) {
+                        checkVLMModelStatus();
+                    }
+                }, 10000);
+            });
+        } else {
+            // DOM is already loaded
+            checkVLMModelStatus();
+            // Check every 10 seconds while not ready
+            setInterval(() => {
+                if (!vlmModelReady) {
+                    checkVLMModelStatus();
+                }
+            }, 10000);
+        }
+
+        // VLM Analysis Function
+        function analyzeImageWithVLM() {
+            if (!vlmModelReady) {
+                alert('Le modèle VLM est encore en cours de chargement. Veuillez attendre quelques minutes.');
+                return;
+            }
+
+            const fileInput = document.getElementById('vlmImageInput');
+            const file = fileInput.files[0];
+            
+            if (!file) {
+                alert('Veuillez sélectionner une image');
+                return;
+            }
+            
+            // Validate file type
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/bmp', 'image/gif'];
+            if (!allowedTypes.includes(file.type)) {
+                alert('Format d\'image non autorisé. Utilisez: JPG, PNG, BMP, GIF');
+                return;
+            }
+            
+            // Prepare FormData
+            const formData = new FormData();
+            formData.append('image', file);
+            
+            // Show loading spinner
+            document.getElementById('vlmLoadingSpinner').style.display = 'block';
+            document.getElementById('vlmResultsContainer').style.display = 'none';
+            document.getElementById('vlmErrorContainer').style.display = 'none';
+            
+            // Start timeout guard to avoid UI lock
+            startVLMTimeout();
+
+            console.log('[VLM] Starting image analysis...');
+            
+            // Send request
+            fetch('/api/vlm-analysis', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => {
+                console.log('[VLM] Response status:', response.status);
+                if (!response.ok) {
+                    return response.json().then(data => {
+                        throw new Error(data.error || `HTTP ${response.status}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('[VLM] Analysis complete:', data);
+                
+                if (data.success) {
+                    displayVLMResults(data);
+                } else {
+                    throw new Error(data.error || 'Erreur inconnue');
+                }
+            })
+            .catch(error => {
+                console.error('[VLM] Error:', error);
+                displayVLMError(error.message);
+            })
+            .finally(() => {
+                document.getElementById('vlmLoadingSpinner').style.display = 'none';
+                clearTimeout(vlmTimeout);
+            });
+        }
+
+        // Timeout guard in case model init hangs
+        let vlmTimeout;
+        function startVLMTimeout() {
+            clearTimeout(vlmTimeout);
+            vlmTimeout = setTimeout(() => {
+                document.getElementById('vlmLoadingSpinner').style.display = 'none';
+                displayVLMError('La requête a dépassé le délai imparti (10 minutes). L\'analyse dure longtemps sur CPU. Veuillez réessayer ou utiliser GPU pour une analyse plus rapide.');
+            }, 600000); // 600 sec (10 minutes) for CPU-based moondream2 inference
+        }
+
+        // Display VLM Results
+        function displayVLMResults(data) {
+            let resultsHTML = `
+                <div class="results-header">
+                    <h4><i class="fas fa-check-circle" style="color: #10b981;"></i> Analyse Complètée</h4>
+                    <p class="results-filename"><i class="fas fa-image"></i> ${data.image_name}</p>
+                </div>
+            `;
+            
+            data.results.forEach((item, index) => {
+                const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+                const color = colors[index % colors.length];
+                resultsHTML += `
+                    <div class="biomarker-result">
+                        <div class="result-number" style="background: ${color};">${index + 1}</div>
+                        <div class="result-content">
+                            <p class="result-question">${item.question}</p>
+                            <div class="result-answer">
+                                ${item.answer.split('\n').map(line => `<p>${line}</p>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('vlmResultsContainer').innerHTML = resultsHTML;
+            document.getElementById('vlmResultsContainer').style.display = 'block';
+            document.getElementById('vlmErrorContainer').style.display = 'none';
+            document.getElementById('analyzeButtonContainer').style.display = 'none';
+        }
+
+        // Display VLM Error
+        function displayVLMError(errorMessage) {
+            document.getElementById('vlmErrorMessage').textContent = errorMessage;
+            document.getElementById('vlmErrorContainer').style.display = 'block';
+            document.getElementById('vlmResultsContainer').style.display = 'none';
+        }
+
+        // Reset VLM Form
+        function resetVLMForm() {
+            document.getElementById('vlmImageForm').reset();
+            document.getElementById('vlmResultsContainer').style.display = 'none';
+            document.getElementById('vlmErrorContainer').style.display = 'none';
+            document.getElementById('vlmLoadingSpinner').style.display = 'none';
+        }
+
+        // Always hide analysis on page load (fresh start)
+        window.addEventListener('load', () => {
+            // Always hide analysis tabs on initial page load
+            hideAnalysisTabs();
+        });
+
+        // Event Listeners for Tab Loading
+        document.getElementById('description-tab')?.addEventListener('click', loadDescription);
+        document.getElementById('visualization-tab')?.addEventListener('click', loadVisualization);
+        document.getElementById('ml-tab')?.addEventListener('click', loadMLAnalysis);
+        document.getElementById('anova-tab')?.addEventListener('click', loadAnovaResults);
+
+        // VLM Image Preview Handler
+        const vlmImageInput = document.getElementById('vlmImageInput');
+        const fileUploadArea = document.querySelector('.file-upload-area');
+
+        if (vlmImageInput && fileUploadArea) {
+            // Handle click to open file picker
+            fileUploadArea.addEventListener('click', (e) => {
+                // Don't trigger if clicking on the actual input element
+                if (e.target !== vlmImageInput) {
+                    vlmImageInput.click();
+                }
+            });
+
+            // Make entire area clickable (cursor pointer)
+            fileUploadArea.style.cursor = 'pointer';
+
+            // Handle file selection via input
+            vlmImageInput.addEventListener('change', () => {
+                handleImagePreview();
+            });
+
+            // Handle drag and drop
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                fileUploadArea.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                fileUploadArea.addEventListener(eventName, (e) => {
+                    fileUploadArea.style.borderColor = 'var(--primary)';
+                    fileUploadArea.style.backgroundColor = 'rgba(59, 130, 246, 0.05)';
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                fileUploadArea.addEventListener(eventName, (e) => {
+                    fileUploadArea.style.borderColor = '';
+                    fileUploadArea.style.backgroundColor = '';
+                }, false);
+            });
+
+            fileUploadArea.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                vlmImageInput.files = files;
+                handleImagePreview();
+            }, false);
+        }
+
+        // Handle Image Preview
+        function handleImagePreview() {
+            const files = vlmImageInput.files;
+            const previewContainer = document.getElementById('vlmImagePreview');
+            const previewImage = document.getElementById('previewImage');
+            const previewFileName = document.getElementById('previewFileName');
+            const analyzeBtn = document.getElementById('vlmAnalyzeBtn');
+            const uploadArea = document.querySelector('.file-upload-area');
+
+            if (!files || files.length === 0) return;
+
+            const file = files[0];
+            const validTypes = ['image/jpeg', 'image/png', 'image/bmp', 'image/gif', 'image/webp'];
+            
+            if (!validTypes.includes(file.type)) {
+                alert('Format d\'image non supporté. Veuillez utiliser: JPG, PNG, BMP, GIF ou WebP');
+                vlmImageInput.value = '';
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                alert('Le fichier est trop volumineux. Taille maximale: 10MB');
+                vlmImageInput.value = '';
+                return;
+            }
+
+            // Create preview
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewFileName.textContent = file.name.length > 30 ? file.name.substring(0, 27) + '...' : file.name;
+                previewContainer.style.display = 'block';
+                uploadArea.style.display = 'none';
+                
+                // Enable analyze button if VLM model is ready
+                if (vlmModelReady) {
+                    analyzeBtn.disabled = false;
+                    analyzeBtn.style.opacity = '1';
+                    analyzeBtn.style.cursor = 'pointer';
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Clear Image Selection
+        function clearImageSelection() {
+            const vlmImageInput = document.getElementById('vlmImageInput');
+            const previewContainer = document.getElementById('vlmImagePreview');
+            const uploadArea = document.querySelector('.file-upload-area');
+            const analyzeBtn = document.getElementById('vlmAnalyzeBtn');
+
+            vlmImageInput.value = '';
+            previewContainer.style.display = 'none';
+            uploadArea.style.display = 'flex';
+            analyzeBtn.disabled = true;
+            
+            // Reset results
+            document.getElementById('vlmResultsContainer').style.display = 'none';
+            document.getElementById('vlmErrorContainer').style.display = 'none';
+            document.getElementById('vlmLoadingSpinner').style.display = 'none';
+            document.getElementById('analyzeButtonContainer').style.display = 'block';
+        }
+
+        // File drag and drop for excel upload
+        const fileLabel = document.querySelector('.file-input-label');
+        if (fileLabel) {
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                fileLabel.addEventListener(eventName, preventDefaults, false);
+            });
+
+            function preventDefaults(e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                fileLabel.addEventListener(eventName, () => {
+                    fileLabel.style.backgroundColor = 'var(--light-bg)';
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                fileLabel.addEventListener(eventName, () => {
+                    fileLabel.style.backgroundColor = '';
+                }, false);
+            });
+
+            fileLabel.addEventListener('drop', (e) => {
+                const dt = e.dataTransfer;
+                const files = dt.files;
+                document.getElementById('fileInput').files = files;
+                uploadFile();
+            }, false);
+        }
+    </script>
+</body>
+</html>

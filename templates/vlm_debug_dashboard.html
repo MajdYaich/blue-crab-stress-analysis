@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VLM Model Debug Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-indicator.ready {
+            background-color: #4CAF50;
+            animation: none;
+        }
+        
+        .status-indicator.loading {
+            background-color: #FFC107;
+        }
+        
+        .status-indicator.error {
+            background-color: #F44336;
+            animation: none;
+        }
+        
+        .status-indicator.waiting {
+            background-color: #2196F3;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        
+        .status-label {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .status-value {
+            color: #666;
+            font-family: monospace;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+        
+        .badge.success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .badge.warning {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .badge.error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .badge.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .detail-box {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .detail-label {
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+        
+        .detail-content {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            word-break: break-all;
+        }
+        
+        .refresh-button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-top: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .refresh-button:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .console-output {
+            background: #1e1e1e;
+            color: #00ff00;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+        
+        .console-line {
+            margin: 3px 0;
+        }
+        
+        .console-line.info { color: #00ff00; }
+        .console-line.error { color: #ff4444; }
+        .console-line.warn { color: #ffaa00; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧠 VLM Model Debug Dashboard</h1>
+            <p class="subtitle">Real-time monitoring of Blue Crab VLM model status</p>
+        </div>
+        
+        <div class="card">
+            <div class="section-title">
+                <span id="status-dot" class="status-indicator waiting"></span>
+                Model Status
+                <span id="status-badge" class="badge info">Checking...</span>
+            </div>
+            
+            <div id="status-content">
+                <div class="status-item">
+                    <span class="status-label">Loading Status</span>
+                    <span class="status-value" id="loading-status">Initializing...</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Ready Status</span>
+                    <span class="status-value" id="ready-status">Checking...</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Error Status</span>
+                    <span class="status-value" id="error-status">None</span>
+                </div>
+            </div>
+            
+            <button class="refresh-button" onclick="updateStatus()">🔄 Refresh Status</button>
+        </div>
+        
+        <div class="card">
+            <div class="section-title">📊 Detailed Information</div>
+            <div id="debug-info">
+                <div class="detail-grid">
+                    <div class="detail-box">
+                        <div class="detail-label">Initialization Time</div>
+                        <div class="detail-content" id="init-time">--</div>
+                    </div>
+                    <div class="detail-box">
+                        <div class="detail-label">Elapsed Time</div>
+                        <div class="detail-content" id="elapsed-time">--</div>
+                    </div>
+                    <div class="detail-box">
+                        <div class="detail-label">Model Type</div>
+                        <div class="detail-content" id="model-type">--</div>
+                    </div>
+                    <div class="detail-box">
+                        <div class="detail-label">Device</div>
+                        <div class="detail-content" id="device">--</div>
+                    </div>
+                    <div class="detail-box">
+                        <div class="detail-label">CUDA Available</div>
+                        <div class="detail-content" id="cuda">--</div>
+                    </div>
+                    <div class="detail-box">
+                        <div class="detail-label">PyTorch Version</div>
+                        <div class="detail-content" id="torch-version">--</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="gpu-info" style="display: none; margin-top: 20px;"></div>
+        </div>
+        
+        <div class="card">
+            <div class="section-title">📝 Console Output</div>
+            <div class="console-output">
+                <div class="console-line info">[INFO] VLM Model Debug Dashboard started</div>
+                <div class="console-line info" id="console-updates"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_ENDPOINT = '/api/vlm-model-debug';
+        const STATUS_ENDPOINT = '/api/vlm-model-status';
+        
+        async function updateStatus() {
+            try {
+                // Fetch detailed debug info
+                const debugResponse = await fetch(API_ENDPOINT);
+                const debugData = await debugResponse.json();
+                
+                // Fetch simple status
+                const statusResponse = await fetch(STATUS_ENDPOINT);
+                const statusData = await statusResponse.json();
+                
+                console.log('Debug Data:', debugData);
+                console.log('Status Data:', statusData);
+                
+                // Update status indicators
+                updateStatusDisplay(debugData, statusData);
+                addConsoleLog(statusData.status, statusData.message);
+                
+            } catch (error) {
+                console.error('Error fetching status:', error);
+                addConsoleLog('error', `Failed to fetch status: ${error.message}`);
+            }
+        }
+        
+        function updateStatusDisplay(debugData, statusData) {
+            const status = debugData.status;
+            const timing = debugData.timing;
+            const model = debugData.model;
+            const system = debugData.system;
+            
+            // Update main status
+            document.getElementById('loading-status').textContent = status.loading ? 'YES' : 'NO';
+            document.getElementById('ready-status').textContent = status.ready ? 'YES' : 'NO';
+            document.getElementById('error-status').textContent = debugData.error || 'None';
+            
+            // Update status badge and dot
+            const dot = document.getElementById('status-dot');
+            const badge = document.getElementById('status-badge');
+            
+            if (status.ready) {
+                dot.className = 'status-indicator ready';
+                badge.className = 'badge success';
+                badge.textContent = '✓ READY';
+            } else if (status.loading) {
+                dot.className = 'status-indicator loading';
+                badge.className = 'badge warning';
+                badge.textContent = '⏳ LOADING';
+            } else if (status.has_error) {
+                dot.className = 'status-indicator error';
+                badge.className = 'badge error';
+                badge.textContent = '✗ ERROR';
+            } else {
+                dot.className = 'status-indicator waiting';
+                badge.className = 'badge info';
+                badge.textContent = '⟳ WAITING';
+            }
+            
+            // Update detailed info
+            document.getElementById('init-time').textContent = 
+                timing.initialization_started ? new Date(timing.initialization_started * 1000).toLocaleTimeString() : '--';
+            document.getElementById('elapsed-time').textContent = 
+                timing.elapsed_seconds ? `${timing.elapsed_seconds.toFixed(1)}s` : '--';
+            document.getElementById('model-type').textContent = model.type || '--';
+            document.getElementById('device').textContent = model.device || '--';
+            document.getElementById('cuda').textContent = system.cuda_available ? `YES (${system.cuda_device})` : 'NO (CPU only)';
+            document.getElementById('torch-version').textContent = system.torch_version || '--';
+            
+            // Update GPU info if available
+            const gpuInfo = document.getElementById('gpu-info');
+            if (debugData.gpu_memory) {
+                gpuInfo.style.display = 'block';
+                gpuInfo.innerHTML = `
+                    <div class="section-title">💾 GPU Memory Usage</div>
+                    <div class="detail-grid">
+                        <div class="detail-box">
+                            <div class="detail-label">Allocated</div>
+                            <div class="detail-content">${debugData.gpu_memory.allocated_mb.toFixed(1)} MB</div>
+                        </div>
+                        <div class="detail-box">
+                            <div class="detail-label">Reserved</div>
+                            <div class="detail-content">${debugData.gpu_memory.reserved_mb.toFixed(1)} MB</div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        
+        function addConsoleLog(level, message) {
+            const consoleArea = document.getElementById('console-updates');
+            const timestamp = new Date().toLocaleTimeString();
+            const line = document.createElement('div');
+            line.className = `console-line ${level}`;
+            line.textContent = `[${timestamp}] [${level.toUpperCase()}] ${message}`;
+            
+            consoleArea.innerHTML = line.outerHTML + consoleArea.innerHTML;
+            
+            // Keep only last 10 entries
+            const lines = consoleArea.querySelectorAll('.console-line');
+            if (lines.length > 10) {
+                lines[lines.length - 1].remove();
+            }
+        }
+        
+        // Initial load
+        window.addEventListener('load', () => {
+            updateStatus();
+            // Auto-refresh every 5 seconds if still loading
+            setInterval(() => {
+                updateStatus();
+            }, 5000);
+        });
+    </script>
+</body>
+</html>
