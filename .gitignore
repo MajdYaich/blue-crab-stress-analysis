@@ -1,0 +1,32 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vscode/
+.idea/
+
+# Local data, runtime output, and downloaded models
+Data/*
+!Data/README.md
+uploads/
+*.log
+*.pt
+*.pth
+*.safetensors
+*.bin
+code/descriptive_outputs/
+static/*.png
+
+# Archive copies and operating-system metadata
+*.zip
+.DS_Store
+Thumbs.db

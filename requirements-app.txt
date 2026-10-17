@@ -1,0 +1,14 @@
+# Original tabular analysis dependencies
+-r requirements.txt
+
+# Packages imported by the Flask app and its vision module
+Flask
+torch
+torchvision
+transformers>=4.40,<5
+accelerate
+Pillow
+ultralytics
+requests
+
+# Optional CUDA quantization: install bitsandbytes separately if supported.
